@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=My Product
+Comment=A dvtools application
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/dvtools %u
+Terminal=false
+Type=Application
+Icon=dvtools
+Categories=Utility;
+StartupWMClass=dvtools
+
+ 

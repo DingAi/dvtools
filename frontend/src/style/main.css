@@ -1,0 +1,191 @@
+@import "tailwindcss";
+
+/* Only the Medium cut of Inter ships with this project, so 500 is the base weight. */
+@font-face {
+  font-family: "Inter";
+  src: url("/Inter-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ---------------------------------------------------------------------------
+ * Design tokens.
+ * Everything declared here becomes a Tailwind utility (bg-canvas, text-muted,
+ * border-line, text-sm, rounded-md, ...) and stays available as a CSS variable
+ * for the Less blocks (var(--color-accent), var(--text-sm), ...).
+ * ------------------------------------------------------------------------- */
+@theme static {
+  --font-sans: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular,
+    Menlo, Consolas, monospace;
+
+  /* Compact desktop type scale. */
+  --text-xs: 11px;
+  --text-xs--line-height: 16px;
+  --text-sm: 12px;
+  --text-sm--line-height: 18px;
+  --text-base: 13px;
+  --text-base--line-height: 20px;
+  --text-md: 14px;
+  --text-md--line-height: 22px;
+  --text-lg: 16px;
+  --text-lg--line-height: 24px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+
+  /* Solid-surface UI: generous radii, elevation comes from filled planes. */
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 16px;
+
+  /* Dark palette (default). */
+  --color-canvas: #090c13;
+  --color-surface: #10141e;
+  --color-panel: #151a26;
+  --color-raised: #1c2331;
+  --color-hover: #26303f;
+  --color-line: #232c3b;
+  --color-line-strong: #35415a;
+  --color-ink: #eef2f9;
+  --color-muted: #98a4b8;
+  --color-dim: #6a7688;
+  /* Brand blue + the single emphasis colour. */
+  --color-accent: #2f6bff;
+  --color-accent-hover: #5b8cff;
+  --color-accent-soft: rgb(47 107 255 / 0.18);
+  --color-accent-ink: #8fb4ff;
+  --color-on-accent: #ffffff;
+  --color-highlight: #ffb020;
+  --color-highlight-soft: rgb(255 176 32 / 0.16);
+  --color-on-highlight: #291d00;
+  --color-ok: #2fd08a;
+  --color-warn: #ffb020;
+  --color-err: #ff6b74;
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 30px rgb(0 0 0 / 0.3);
+}
+
+/* Light palette: same structure and accent, cool neutral greys. */
+:root[data-theme="light"] {
+  --color-canvas: #eef2f9;
+  --color-surface: #ffffff;
+  --color-panel: #ffffff;
+  --color-raised: #e9eff9;
+  --color-hover: #dde7f8;
+  --color-line: #dee6f2;
+  --color-line-strong: #c3d0e4;
+  --color-ink: #101a2b;
+  --color-muted: #526076;
+  --color-dim: #8593a8;
+  --color-accent: #2f6bff;
+  --color-accent-hover: #1d55e0;
+  --color-accent-soft: rgb(47 107 255 / 0.12);
+  --color-accent-ink: #2f6bff;
+  --color-highlight: #ffab00;
+  --color-highlight-soft: rgb(255 171 0 / 0.16);
+  --color-on-highlight: #2b1d00;
+  --color-ok: #0f9d63;
+  --color-warn: #b87400;
+  --color-err: #d92b3a;
+  --shadow-raised: 0 1px 2px rgb(16 26 43 / 0.08), 0 12px 32px rgb(16 26 43 / 0.1);
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  html,
+  body,
+  #app {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    font-weight: 500;
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    /* Chrome is not selectable; data areas opt back in below. */
+    -webkit-user-select: none;
+    user-select: none;
+    /* The window can be dragged by its empty chrome. */
+    --wails-draggable: drag;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select,
+  label,
+  [role="button"] {
+    --wails-draggable: no-drag;
+  }
+
+  input,
+  textarea,
+  pre,
+  code,
+  .selectable {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button {
+    font: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  ::selection {
+    background-color: rgb(47 107 255 / 0.32);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--color-line-strong);
+    background-clip: content-box;
+    border: 3px solid transparent;
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-dim);
+    background-clip: content-box;
+  }
+}
