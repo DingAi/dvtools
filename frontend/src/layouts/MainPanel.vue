@@ -1,13 +1,49 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import AppIcon from '../components/AppIcon.vue'
-import { TOOLS } from '../config/tools'
-import { theme, toggleTheme } from '../composables/useTheme'
+import { CheckIcon, ChevronDownIcon, CommandLineIcon } from '@heroicons/vue/24/outline'
+import { TOOL_GROUPS, type ToolGroup } from '../config/tools'
 import { GetOSInfo } from '../../bindings/dvtools/service/systemservice.js';
 
+
 const route = useRoute()
-const activeTool = computed(() => TOOLS.find((tool) => tool.id === route.name))
+
+const activeGroup = computed(() =>
+  TOOL_GROUPS.find((group) => group.items.some((item) => item.id === route.name)),
+)
+const activeItem = computed(() =>
+  activeGroup.value?.items.find((item) => item.id === route.name),
+)
+
+const openGroupId = ref<string | null>(null)
+
+function toggleGroup(group: ToolGroup) {
+  openGroupId.value = openGroupId.value === group.id ? null : group.id
+}
+
+function isGroupActive(group: ToolGroup) {
+  return group.items.some((item) => item.id === route.name)
+}
+const osInfo = ref()
+
+const closeMenus = () => (openGroupId.value = null)
+
+// Navigating (even to the current page) should always dismiss the dropdown.
+watch(() => route.fullPath, closeMenus)
+
+const onKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape') closeMenus()
+}
+
+onMounted(() => {
+  document.addEventListener('click', closeMenus)
+  document.addEventListener('keydown', onKeydown)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('click', closeMenus)
+  document.removeEventListener('keydown', onKeydown)
+})
 
 const clock = ref('')
 let clockTimer: number | undefined
@@ -19,12 +55,12 @@ function tick() {
 }
 
 const getOSInfo = async () => {
-  const osInfo = await GetOSInfo();
-  console.log(osInfo);
-  if (!osInfo) {
-    return 'Unknown OS';
+  osInfo.value = await GetOSInfo();
+  return {
+    "arch": osInfo.value.Name,
+    "homename": osInfo.value.Version,
+    "os": osInfo.value.Architecture,
   }
-  return `${osInfo.arch} ${osInfo.hostname} ${osInfo.os}`;
 };
 
 
@@ -45,185 +81,209 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="flex h-screen flex-col overflow-hidden bg-canvas text-ink">
-    <!-- Toolbar -->
-    <header class="flex h-14 shrink-0 items-center gap-3 bg-surface px-3">
-      <div class="flex items-center gap-2.5">
-        <span class="brand-mark">
-          <AppIcon name="terminal" :size="17" />
+  <div class="flex h-screen flex-col overflow-hidden bg-mk-bg">
+    <header
+      class="flex h-14 shrink-0 items-center gap-4 border-b border-mk-comment bg-mk-surface px-4"
+    >
+      <div class="flex shrink-0 items-center gap-2.5">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-mk-green text-mk-bg">
+          <CommandLineIcon class="h-5 w-5" />
         </span>
-        <div class="flex flex-col">
-          <span class="text-md font-semibold leading-none tracking-tight">DVTools</span>
-          <!-- <span class="mt-1 text-[11px] leading-none text-dim">开发者工具箱</span> -->
-        </div>
+        <span class="hidden text-lg font-bold tracking-tight text-mk-foreground sm:inline">
+          DingVi's Tools
+        </span>
       </div>
 
-      <nav class="flex min-w-0 items-center gap-1.5 pl-2" aria-label="工具">
-        <RouterLink
-          v-for="tool in TOOLS"
-          :key="tool.id"
-          :to="{ name: tool.id }"
-          class="tool-tab"
-        >
-          <AppIcon :name="tool.icon" :size="15" />
-          <span>{{ tool.label }}</span>
-        </RouterLink>
+      <span class="h-6 w-px shrink-0 bg-mk-comment/60"></span>
+
+      <nav class="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" aria-label="工具">
+        <template v-for="group in TOOL_GROUPS" :key="group.id">
+          <!-- Single-page group: direct link -->
+          <RouterLink
+            v-if="group.items.length === 1"
+            :to="`/${group.items[0].path}`"
+            class="nav-item"
+            :class="{ 'nav-item-active': isGroupActive(group) }"
+          >
+            <component :is="group.icon" class="h-4 w-4 shrink-0" />
+            <span>{{ group.label }}</span>
+          </RouterLink>
+
+          <!-- Multi-page group: dropdown -->
+          <div v-else class="relative" @click.stop>
+            <button
+              type="button"
+              class="nav-item"
+              :class="{ 'nav-item-open': isGroupActive(group) }"
+              :aria-expanded="openGroupId === group.id"
+              aria-haspopup="menu"
+              @click="toggleGroup(group)"
+            >
+              <component :is="group.icon" class="h-4 w-4 shrink-0" />
+              <span>{{ group.label }}</span>
+              <ChevronDownIcon
+                class="h-3.5 w-3.5 shrink-0 opacity-70 transition-transform"
+                :class="{ 'rotate-180': openGroupId === group.id }"
+              />
+            </button>
+
+            <div
+              v-if="openGroupId === group.id"
+              class="menu-panel"
+              role="menu"
+              :aria-label="group.label"
+            >
+              <RouterLink
+                v-for="item in group.items"
+                :key="item.id"
+                :to="`/${item.path}`"
+                class="menu-item"
+                :class="{ 'menu-item-active': route.name === item.id }"
+                role="menuitem"
+                @click="closeMenus"
+              >
+                <span>{{ item.label }}</span>
+                <CheckIcon v-if="route.name === item.id" class="h-3.5 w-3.5 shrink-0" />
+              </RouterLink>
+            </div>
+          </div>
+        </template>
       </nav>
 
-      <div class="ml-auto flex items-center gap-1">
-        <button
-          type="button"
-          class="icon-btn"
-          :title="theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'"
-          :aria-label="theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'"
-          @click="toggleTheme"
-        >
-          <AppIcon :name="theme === 'dark' ? 'sun' : 'moon'" :size="15" />
-        </button>
+      <div class="hidden shrink-0 items-center gap-2 text-xs text-mk-comment lg:flex">
+        <span class="rounded border border-mk-comment/60 px-1.5 py-0.5 font-mono">Wails v3</span>
       </div>
     </header>
 
-    <!-- Workspace -->
-    <main class="min-h-0 flex-1 overflow-auto">
-      <RouterView />
+    <main class="min-h-0 flex-1 overflow-auto custom-scrollbar">
+      <RouterView v-slot="{ Component }">
+        <Transition name="page" mode="out-in">
+          <component :is="Component" />
+        </Transition>
+      </RouterView>
     </main>
 
-    <!-- Status bar -->
     <footer
-      class="flex h-7 shrink-0 bg-surface px-3 text-[11px]"
-    > 
-      <div class="flex ">
-        <span class="text-muted">{{ systemInfo }}</span>
-      </div>
-      <div class="flex items-center gap-2.5">
-        <span class="status-live">
+      class="flex h-7 shrink-0 items-center justify-between gap-4 border-t border-mk-comment bg-mk-surface px-4 text-xs"
+    >
+      <div class="flex min-w-0 items-center gap-2">
+        <span class=" bg-purple-600 text-white rounded-sm px-1"> {{ osInfo.os }}</span>
+        <span class="flex items-center gap-1.5 text-mk-green">
           <span class="status-dot"></span>
           就绪
         </span>
-        <span class="text-muted">{{ activeTool?.label ?? '未选择工具' }}</span>
+        <template v-if="activeItem">
+          <span class="h-3 w-px bg-mk-comment/60"></span>
+          <span class="truncate text-mk-foreground">{{ activeGroup?.label }}</span>
+          <span v-if="activeGroup && activeGroup.items.length > 1" class="text-mk-comment">›</span>
+          <span v-if="activeGroup && activeGroup.items.length > 1" class="truncate text-mk-cyan">
+            {{ activeItem.label }}
+          </span>
+        </template>
       </div>
-      <div class="flex items-center gap-2.5">
-        <span class="status-chip">UTF-8</span>
-        <span class="version-chip">v0.1.0</span>
-        <span class="tabular-nums text-muted">{{ clock }}</span>
+      <div class="flex shrink-0 items-center gap-3">
+        <span class="text-mk-comment">UTF-8</span>
+        <span class="text-mk-comment">v0.1.0</span>
+        <span class="font-mono text-mk-yellow">{{ clock }}</span>
       </div>
     </footer>
   </div>
 </template>
 
 <style lang="less" scoped>
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-md);
-  background-color: var(--color-accent);
-  color: var(--color-on-accent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22);
-}
-
-.tool-tab {
+.nav-item {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: var(--radius-md);
-  background-color: transparent;
-  color: var(--color-muted);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm--line-height);
+  gap: 0.5rem;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  color: color-mix(in srgb, var(--color-mk-foreground) 85%, transparent);
+  font-size: 0.875rem;
   white-space: nowrap;
-  transition:
-    background-color 0.12s ease,
-    color 0.12s ease;
-
-  svg {
-    opacity: 0.9;
-  }
-
-  &:hover {
-    background-color: var(--color-raised);
-    color: var(--color-ink);
-  }
-
-  &.router-link-active {
-    background-color: var(--color-accent);
-    color: var(--color-on-accent);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2);
-
-    svg {
-      opacity: 1;
-    }
-
-    &:hover {
-      background-color: var(--color-accent-hover);
-      color: var(--color-on-accent);
-    }
-  }
-}
-
-.icon-btn {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background-color: var(--color-raised);
-  color: var(--color-muted);
   cursor: pointer;
   transition:
-    background-color 0.12s ease,
-    color 0.12s ease;
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
 
   &:hover {
-    background-color: var(--color-hover);
-    color: var(--color-ink);
-  }
-
-  &:active {
-    background-color: var(--color-accent-soft);
-    color: var(--color-accent-ink);
+    background-color: var(--color-mk-input-hover);
+    color: var(--color-mk-foreground);
   }
 }
 
-.status-live {
-  display: inline-flex;
+/* Direct link on the current page. */
+.nav-item-active {
+  background-color: var(--color-mk-green);
+  color: var(--color-mk-bg);
+  font-weight: 700;
+
+  &:hover {
+    background-color: var(--color-mk-green-hover);
+    color: var(--color-mk-bg);
+  }
+}
+
+/* Group that contains the current page. */
+.nav-item-open {
+  border-color: color-mix(in srgb, var(--color-mk-green) 35%, transparent);
+  background-color: color-mix(in srgb, var(--color-mk-green) 12%, transparent);
+  color: var(--color-mk-green);
+}
+
+.menu-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  min-width: 11rem;
+  padding: 0.375rem;
+  border: 1px solid var(--color-mk-comment);
+  border-radius: 0.75rem;
+  background-color: var(--color-mk-surface);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.45);
+}
+
+.menu-item {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  color: var(--color-ok);
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  color: var(--color-mk-foreground);
+  font-size: 0.875rem;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background-color: var(--color-mk-input-hover);
+  }
+}
+
+.menu-item-active {
+  background-color: color-mix(in srgb, var(--color-mk-green) 14%, transparent);
+  color: var(--color-mk-green);
 }
 
 .status-dot {
-  width: 6px;
-  height: 6px;
+  width: 0.375rem;
+  height: 0.375rem;
   border-radius: 999px;
-  background-color: var(--color-ok);
-  box-shadow: 0 0 0 3px rgb(47 208 138 / 0.16);
+  background-color: var(--color-mk-green);
 }
 
-.status-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 18px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background-color: var(--color-raised);
-  color: var(--color-muted);
-  letter-spacing: 0.02em;
+.page-enter-active,
+.page-leave-active {
+  transition: opacity 0.12s ease;
 }
 
-.version-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 18px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background-color: var(--color-highlight);
-  color: var(--color-on-highlight);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
+.page-enter-from,
+.page-leave-to {
+  opacity: 0;
 }
 </style>

@@ -1,94 +1,46 @@
 @import "tailwindcss";
 
-/* Only the Medium cut of Inter ships with this project, so 500 is the base weight. */
+/* Only the Medium cut of Inter ships with this project. */
 @font-face {
   font-family: "Inter";
   src: url("/Inter-Medium.ttf") format("truetype");
-  font-weight: 500;
+  font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 
 /* ---------------------------------------------------------------------------
- * Design tokens.
- * Everything declared here becomes a Tailwind utility (bg-canvas, text-muted,
- * border-line, text-sm, rounded-md, ...) and stays available as a CSS variable
- * for the Less blocks (var(--color-accent), var(--text-sm), ...).
+ * Palette: the Monokai-derived "mk" scale from the previous toolbox project.
+ * Declared with `static` so every token is emitted even when only referenced
+ * from plain CSS / Less rather than a Tailwind utility class.
+ * Neutral steps that are not part of this scale come from Tailwind's own
+ * palette (stone for greys, lime/amber/sky/rose for states).
  * ------------------------------------------------------------------------- */
 @theme static {
-  --font-sans: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system,
-    "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular,
-    Menlo, Consolas, monospace;
+  --color-mk-bg: #272822;
+  --color-mk-surface: #3e3d32;
+  --color-mk-surface-hover: #4e4d40;
+  --color-mk-foreground: #f8f8f2;
+  --color-mk-comment: #75715e;
+  --color-mk-green: #a6e22e;
+  --color-mk-green-hover: #93c725;
+  --color-mk-yellow: #e6db74;
+  --color-mk-cyan: #66d9ef;
+  --color-mk-pink: #f92672;
+  --color-mk-pink-hover: #dd1e63;
+  --color-mk-input: #32332e;
+  --color-mk-input-hover: #4e4d40;
 
-  /* Compact desktop type scale. */
-  --text-xs: 11px;
-  --text-xs--line-height: 16px;
-  --text-sm: 12px;
-  --text-sm--line-height: 18px;
-  --text-base: 13px;
-  --text-base--line-height: 20px;
-  --text-md: 14px;
-  --text-md--line-height: 22px;
-  --text-lg: 16px;
-  --text-lg--line-height: 24px;
-  --text-xl: 20px;
-  --text-xl--line-height: 28px;
+  /* Old camelCase spellings, kept so copied markup keeps working. */
+  --color-mk-surfaceHover: #4e4d40;
+  --color-mk-inputHover: #4e4d40;
+  --color-mk-greenHover: #93c725;
+  --color-mk-pinkHover: #dd1e63;
 
-  /* Solid-surface UI: generous radii, elevation comes from filled planes. */
-  --radius-sm: 6px;
-  --radius-md: 9px;
-  --radius-lg: 16px;
-
-  /* Dark palette (default). */
-  --color-canvas: #090c13;
-  --color-surface: #10141e;
-  --color-panel: #151a26;
-  --color-raised: #1c2331;
-  --color-hover: #26303f;
-  --color-line: #232c3b;
-  --color-line-strong: #35415a;
-  --color-ink: #eef2f9;
-  --color-muted: #98a4b8;
-  --color-dim: #6a7688;
-  /* Brand blue + the single emphasis colour. */
-  --color-accent: #2f6bff;
-  --color-accent-hover: #5b8cff;
-  --color-accent-soft: rgb(47 107 255 / 0.18);
-  --color-accent-ink: #8fb4ff;
-  --color-on-accent: #ffffff;
-  --color-highlight: #ffb020;
-  --color-highlight-soft: rgb(255 176 32 / 0.16);
-  --color-on-highlight: #291d00;
-  --color-ok: #2fd08a;
-  --color-warn: #ffb020;
-  --color-err: #ff6b74;
-  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 30px rgb(0 0 0 / 0.3);
-}
-
-/* Light palette: same structure and accent, cool neutral greys. */
-:root[data-theme="light"] {
-  --color-canvas: #eef2f9;
-  --color-surface: #ffffff;
-  --color-panel: #ffffff;
-  --color-raised: #e9eff9;
-  --color-hover: #dde7f8;
-  --color-line: #dee6f2;
-  --color-line-strong: #c3d0e4;
-  --color-ink: #101a2b;
-  --color-muted: #526076;
-  --color-dim: #8593a8;
-  --color-accent: #2f6bff;
-  --color-accent-hover: #1d55e0;
-  --color-accent-soft: rgb(47 107 255 / 0.12);
-  --color-accent-ink: #2f6bff;
-  --color-highlight: #ffab00;
-  --color-highlight-soft: rgb(255 171 0 / 0.16);
-  --color-on-highlight: #2b1d00;
-  --color-ok: #0f9d63;
-  --color-warn: #b87400;
-  --color-err: #d92b3a;
-  --shadow-raised: 0 1px 2px rgb(16 26 43 / 0.08), 0 12px 32px rgb(16 26 43 / 0.1);
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Microsoft YaHei", "Roboto", "Helvetica Neue", sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo,
+    Consolas, monospace;
 }
 
 @layer base {
@@ -96,33 +48,35 @@
     color-scheme: dark;
   }
 
-  :root[data-theme="light"] {
-    color-scheme: light;
-  }
-
   html,
   body,
   #app {
+    width: 100%;
     height: 100%;
+    margin: 0;
+    padding: 0;
   }
 
   body {
-    margin: 0;
     overflow: hidden;
-    background-color: var(--color-canvas);
-    color: var(--color-ink);
+    background-color: var(--color-mk-bg);
+    color: var(--color-mk-foreground);
     font-family: var(--font-sans);
-    font-size: var(--text-base);
-    font-weight: 500;
-    line-height: var(--text-base--line-height);
+    font-weight: 400;
+    text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
-    /* Chrome is not selectable; data areas opt back in below. */
+    /* Desktop-app chrome: nothing is selectable except data areas. */
     -webkit-user-select: none;
     user-select: none;
     /* The window can be dragged by its empty chrome. */
     --wails-draggable: drag;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
   }
 
   button,
@@ -137,6 +91,7 @@
 
   input,
   textarea,
+  select,
   pre,
   code,
   .selectable {
@@ -154,23 +109,24 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-mk-cyan);
     outline-offset: 2px;
-    border-radius: var(--radius-sm);
   }
 
   ::selection {
-    background-color: rgb(47 107 255 / 0.32);
+    background-color: rgb(166 226 46 / 0.25);
+    color: var(--color-mk-foreground);
   }
 
+  /* Thin warm scrollbars, matching the old toolbox pages. */
   * {
     scrollbar-width: thin;
-    scrollbar-color: var(--color-line-strong) transparent;
+    scrollbar-color: var(--color-mk-comment) transparent;
   }
 
   ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 6px;
+    height: 6px;
   }
 
   ::-webkit-scrollbar-track {
@@ -178,14 +134,161 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background-color: var(--color-line-strong);
-    background-clip: content-box;
-    border: 3px solid transparent;
-    border-radius: 999px;
+    background-color: var(--color-mk-comment);
+    border-radius: 3px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background-color: var(--color-dim);
-    background-clip: content-box;
+    background-color: #8a876e;
+  }
+}
+
+/* Reusable building blocks for the tool pages, so new panels stay on-style
+   without repeating long utility strings. */
+@layer components {
+  .mk-card {
+    padding: 1rem;
+    border-radius: 0.75rem;
+    background-color: var(--color-mk-surface);
+  }
+
+  .mk-card-title {
+    margin-bottom: 0.75rem;
+    color: var(--color-mk-cyan);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .mk-label {
+    flex: none;
+    color: var(--color-mk-green);
+    font-size: 0.875rem;
+  }
+
+  .mk-input,
+  .mk-select,
+  .mk-textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-mk-comment);
+    border-radius: 0.5rem;
+    background-color: var(--color-mk-input);
+    color: var(--color-mk-foreground);
+    font-family: inherit;
+    font-size: 0.875rem;
+    outline: none;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .mk-input::placeholder,
+  .mk-textarea::placeholder {
+    color: var(--color-mk-comment);
+  }
+
+  .mk-input:hover,
+  .mk-select:hover,
+  .mk-textarea:hover {
+    border-color: #8a876e;
+  }
+
+  .mk-input:focus,
+  .mk-select:focus,
+  .mk-textarea:focus {
+    border-color: var(--color-mk-cyan);
+    background-color: var(--color-mk-input-hover);
+  }
+
+  .mk-textarea {
+    resize: none;
+    font-family: var(--font-mono);
+    color: var(--color-mk-yellow);
+  }
+
+  .mk-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease,
+      opacity 0.15s ease;
+  }
+
+  .mk-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* Primary action: Monokai green on the dark background. */
+  .mk-btn-primary {
+    background-color: var(--color-mk-green);
+    color: var(--color-mk-bg);
+  }
+
+  .mk-btn-primary:hover:not(:disabled) {
+    background-color: var(--color-mk-green-hover);
+  }
+
+  /* Destructive action (close / clear). */
+  .mk-btn-danger {
+    background-color: var(--color-mk-pink);
+    color: #ffffff;
+  }
+
+  .mk-btn-danger:hover:not(:disabled) {
+    background-color: var(--color-mk-pink-hover);
+  }
+
+  /* Secondary action on the dark surface. */
+  .mk-btn-ghost {
+    border-color: var(--color-mk-comment);
+    background-color: var(--color-mk-input);
+    color: var(--color-mk-yellow);
+  }
+
+  .mk-btn-ghost:hover:not(:disabled) {
+    background-color: var(--color-mk-input-hover);
+  }
+
+  .mk-badge {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 1.375rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--color-mk-comment);
+    border-radius: 0.375rem;
+    color: var(--color-mk-comment);
+    font-size: 0.75rem;
+    line-height: 1;
+    letter-spacing: 0.02em;
+  }
+
+  /* Scrollable but without a visible bar (toolbar overflow). */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mk-scrollbar,
+  .custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-mk-comment) transparent;
   }
 }

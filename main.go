@@ -55,7 +55,7 @@ func main() {
 	// 'BackgroundColour' is the background colour of the window.
 	// 'URL' is the URL that will be loaded into the webview.
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "DVTools",
+		Title: "DingVi's Tools",
 		// Window sized to the golden ratio (1000 / 618 ≈ 1.618).
 		Width:  1000,
 		Height: 618,
@@ -65,7 +65,7 @@ func main() {
 			TitleBar:                application.MacTitleBarHiddenInset,
 		},
 		// Matches --color-canvas of the frontend, so there is no flash before paint.
-		BackgroundColour: application.NewRGB(12, 14, 19),
+		BackgroundColour: application.NewRGB(39, 40, 34),
 		URL:              "/",
 	})
 
