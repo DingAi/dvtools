@@ -16,6 +16,7 @@ export {
 
 export type {
     DecodeResult,
+    RTUFrameInfo,
     RTUReadConfig,
     RTUReadResult,
     Register16,

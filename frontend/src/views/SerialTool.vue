@@ -12,6 +12,7 @@ import type {
   SerialPortInfo,
 } from '../../bindings/dvtools/service/models.js'
 import DecodeResultView from '../components/DecodeResultView.vue'
+import RTUFrameView from '../components/RTUFrameView.vue'
 import { useModbusScanStore } from '../stores/modbusScan.js'
 import { errorMessage } from '../utils/error.js'
 
@@ -390,7 +391,11 @@ async function stopScan() {
               </div>
             </div>
 
-            <div v-if="readResult.decoded" class="mk-card">
+            <div v-if="readResult.frame" class="mk-card space-y-3">
+              <h3 class="mk-card-title">返回帧数据处理</h3>
+              <RTUFrameView :frame="readResult.frame" />
+            </div>
+            <div v-else-if="readResult.decoded" class="mk-card space-y-3">
               <h3 class="mk-card-title">数据解析</h3>
               <DecodeResultView :result="readResult.decoded" />
             </div>
@@ -400,7 +405,7 @@ async function stopScan() {
             v-else-if="!reading"
             class="mk-card text-sm leading-6 text-mk-comment"
           >
-            配置好串口与读取参数后点击「读取寄存器」，这里会显示请求/响应报文以及 16 / 32 / 64 位解析结果。
+            配置好串口与读取参数后点击「读取寄存器」，这里会显示请求/响应报文、返回帧字段拆解，以及 16 / 32 / 64 位 Excel 式数值表。
           </div>
         </div>
 
@@ -550,11 +555,12 @@ async function stopScan() {
               v-if="scan.found.length > 0"
               class="overflow-x-auto rounded-lg border border-mk-comment/40"
             >
-              <table class="w-full min-w-[460px] text-left font-mono text-xs">
+              <table class="w-full min-w-[620px] text-left font-mono text-xs">
                 <thead class="bg-mk-input text-mk-comment">
                   <tr>
                     <th class="px-3 py-2 font-normal">从站地址</th>
                     <th class="px-3 py-2 font-normal">响应类型</th>
+                    <th class="px-3 py-2 font-normal">寄存器 [0] 值（大端 / 小端）</th>
                     <th class="px-3 py-2 font-normal">响应帧 / 异常码</th>
                     <th class="px-3 py-2 font-normal">时间</th>
                   </tr>
@@ -574,6 +580,14 @@ async function stopScan() {
                         异常响应 0x{{ item.exceptionCode?.toString(16).toUpperCase().padStart(2, '0') }}
                       </span>
                       <span v-else class="text-mk-cyan">正常响应 0x03</span>
+                    </td>
+                    <td class="selectable whitespace-nowrap px-3 py-1.5">
+                      <template v-if="item.decoded?.registers?.length">
+                        <span class="text-mk-cyan">{{ item.decoded.registers[0].be }}</span>
+                        <span class="text-mk-comment"> / </span>
+                        <span class="text-mk-green">{{ item.decoded.registers[0].le }}</span>
+                      </template>
+                      <span v-else class="text-mk-comment">-</span>
                     </td>
                     <td class="selectable break-all px-3 py-1.5 text-mk-foreground">
                       {{ item.responseHex }}

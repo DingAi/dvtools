@@ -72,6 +72,91 @@ func TestParseHexAcceptsPrefixAndSeparators(t *testing.T) {
 	}
 }
 
+func buildRTUResponseFrame(address, funcCode byte, payload []byte) []byte {
+	frame := []byte{address, funcCode, byte(len(payload))}
+	frame = append(frame, payload...)
+	return append(frame, CRC16Modbus(frame)...)
+}
+
+func TestDecodeRTUFrame(t *testing.T) {
+	data := []byte{
+		0x41, 0x19, 0x9F, 0xF8, 0x00, 0x00, 0x00, 0x00,
+		0x40, 0xC3, 0x2B, 0x80, 0x00, 0x00,
+	}
+	frame := buildRTUResponseFrame(1, 0x03, data)
+
+	info, err := DecodeRTUFrame(frame)
+	if err != nil {
+		t.Fatalf("DecodeRTUFrame() error = %v", err)
+	}
+	if info.Address != 1 || info.FuncCode != 3 {
+		t.Fatalf("Address/FuncCode = %d/%d, want 1/3", info.Address, info.FuncCode)
+	}
+	if info.IsException || !info.CRCValid {
+		t.Fatalf("IsException/CRCValid = %v/%v, want false/true", info.IsException, info.CRCValid)
+	}
+	if info.ByteCount != len(data) || info.DataLength != len(data) {
+		t.Fatalf("ByteCount/DataLength = %d/%d, want %d", info.ByteCount, info.DataLength, len(data))
+	}
+	if info.DataHex != "41 19 9F F8 00 00 00 00 40 C3 2B 80 00 00" {
+		t.Fatalf("DataHex = %q", info.DataHex)
+	}
+	if info.CRCHex != "31 26" {
+		t.Fatalf("CRCHex = %q, want 31 26", info.CRCHex)
+	}
+	if info.Decoded == nil || len(info.Decoded.Registers) != 7 || len(info.Decoded.Words32) != 6 || len(info.Decoded.Words64) != 4 {
+		t.Fatalf("Decoded = %+v", info.Decoded)
+	}
+
+	// 完整返回帧的 HEX 解析入口与直接解析字节结果一致。
+	svc := &CodecService{}
+	parsed, err := svc.ParseFrameHex(formatHexBytes(frame))
+	if err != nil {
+		t.Fatalf("ParseFrameHex() error = %v", err)
+	}
+	if parsed.RawHex != info.RawHex || parsed.DataHex != info.DataHex || parsed.CRCHex != info.CRCHex {
+		t.Fatalf("ParseFrameHex() = %+v, want %+v", parsed, info)
+	}
+}
+
+func TestDecodeRTUFrameException(t *testing.T) {
+	frame := []byte{0x01, 0x83, 0x02}
+	frame = append(frame, CRC16Modbus(frame)...)
+
+	info, err := DecodeRTUFrame(frame)
+	if err != nil {
+		t.Fatalf("DecodeRTUFrame() error = %v", err)
+	}
+	if !info.IsException || info.ExceptionCode != 2 || !info.CRCValid {
+		t.Fatalf("info = %+v, want exception code 2 with valid CRC", info)
+	}
+	if info.Decoded != nil || info.DataHex != "" {
+		t.Fatalf("exception frame decoded data = %+v / %q, want empty", info.Decoded, info.DataHex)
+	}
+}
+
+func TestDecodeRTUFrameRejectsInvalidFrames(t *testing.T) {
+	valid := buildRTUResponseFrame(1, 0x03, []byte{0x00, 0x01})
+
+	badCRC := append([]byte{}, valid...)
+	badCRC[len(badCRC)-1] ^= 0xFF
+	if _, err := DecodeRTUFrame(badCRC); err == nil {
+		t.Fatal("expected CRC error for corrupted frame")
+	}
+
+	if _, err := DecodeRTUFrame(valid[:len(valid)-1]); err == nil {
+		t.Fatal("expected length error for truncated frame")
+	}
+
+	if _, err := DecodeRTUFrame([]byte{0x01, 0x06, 0x00, 0x00, 0x00, 0x01}); err == nil {
+		t.Fatal("expected unsupported function code error")
+	}
+
+	if _, err := DecodeRTUFrame([]byte{0x01, 0x03}); err == nil {
+		t.Fatal("expected too-short frame error")
+	}
+}
+
 func TestFloatSpecialValuesDoNotBreakJSON(t *testing.T) {
 	// 0x7FC00000 为 NaN，0x7F800000 为 +Inf
 	nanResult := DecodeBytes([]byte{0x7F, 0xC0, 0x00, 0x00})

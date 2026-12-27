@@ -38,12 +38,14 @@ type RTUReadConfig struct {
 	TimeoutMs int    `json:"timeoutMs"`
 }
 
-// RTUReadResult 是一次读取的结果，Decoded 复用了十六进制解析器的数据结构。
+// RTUReadResult 是一次读取的结果，Frame 是对完整返回帧的字段拆解，
+// Decoded 复用了十六进制解析器的数据结构（与 Frame.Decoded 相同）。
 type RTUReadResult struct {
 	RequestHex  string        `json:"requestHex"`
 	ResponseHex string        `json:"responseHex"`
 	DataHex     string        `json:"dataHex"`
 	DataLength  int           `json:"dataLength"`
+	Frame       *RTUFrameInfo `json:"frame"`
 	Decoded     *DecodeResult `json:"decoded"`
 }
 
@@ -63,12 +65,14 @@ type ScanConfig struct {
 
 // ScanFound 是一个在线的从站。
 type ScanFound struct {
-	Address       int    `json:"address"`
-	FunctionCode  int    `json:"functionCode"`
-	ResponseHex   string `json:"responseHex"`
-	Exception     bool   `json:"exception"`
-	ExceptionCode int    `json:"exceptionCode,omitempty"`
-	Time          string `json:"time"`
+	Address       int           `json:"address"`
+	FunctionCode  int           `json:"functionCode"`
+	ResponseHex   string        `json:"responseHex"`
+	Exception     bool          `json:"exception"`
+	ExceptionCode int           `json:"exceptionCode,omitempty"`
+	DataHex       string        `json:"dataHex,omitempty"`
+	Decoded       *DecodeResult `json:"decoded,omitempty"`
+	Time          string        `json:"time"`
 }
 
 // ScanProgress 是扫描过程中的进度事件负载。
@@ -147,12 +151,18 @@ func (s *ModbusService) ReadRegisters(cfg RTUReadConfig) (*RTUReadResult, error)
 		return nil, fmt.Errorf("响应数据长度不匹配：期望 %d 字节，实际 %d 字节", expected, len(data))
 	}
 
+	frameInfo, err := DecodeRTUFrame(frame)
+	if err != nil {
+		return nil, err
+	}
+
 	return &RTUReadResult{
 		RequestHex:  formatHexBytes(req),
 		ResponseHex: formatHexBytes(frame),
 		DataHex:     formatHexBytes(data),
 		DataLength:  len(data),
-		Decoded:     DecodeBytes(data),
+		Frame:       frameInfo,
+		Decoded:     frameInfo.Decoded,
 	}, nil
 }
 
@@ -290,6 +300,9 @@ func (s *ModbusService) runScan(ctx context.Context, port serial.Port, cfg ScanC
 				}
 				if item.Exception {
 					item.ExceptionCode = int(frame[2])
+				} else if info, parseErr := DecodeRTUFrame(frame); parseErr == nil {
+					item.DataHex = info.DataHex
+					item.Decoded = info.Decoded
 				}
 				found = append(found, item)
 				emitEvent("modbus:scan:found", item)

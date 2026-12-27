@@ -16,6 +16,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * ParseFrameHex 解析用户粘贴的完整 Modbus RTU 返回帧（含地址、功能码、字节数与 CRC），
+ * 校验 CRC 后对数据区复用 modbus-data-handle.go 的 16/32/64 位解析逻辑。
+ */
+export function ParseFrameHex(input: string): $CancellablePromise<$models.RTUFrameInfo | null> {
+    return $Call.ByID(2065189894, input);
+}
+
+/**
  * ParseHex 清理并解析用户输入的十六进制字符串，然后交给 DecodeBytes。
  */
 export function ParseHex(input: string): $CancellablePromise<$models.DecodeResult | null> {

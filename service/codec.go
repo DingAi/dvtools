@@ -62,6 +62,24 @@ type DecodeResult struct {
 	TrailingByte string       `json:"trailingByte,omitempty"`
 }
 
+// RTUFrameInfo 是对一条完整 Modbus RTU 读寄存器返回帧的拆解结果。
+// 返回帧结构: 从站地址(1) + 功能码(1) + 字节数(1) + 数据(N) + CRC(2)；
+// 异常响应结构: 从站地址(1) + 功能码|0x80(1) + 异常码(1) + CRC(2)。
+type RTUFrameInfo struct {
+	RawHex        string        `json:"rawHex"`
+	ByteLength    int           `json:"byteLength"`
+	Address       int           `json:"address"`
+	FuncCode      int           `json:"funcCode"`
+	IsException   bool          `json:"isException"`
+	ExceptionCode int           `json:"exceptionCode,omitempty"`
+	ByteCount     int           `json:"byteCount,omitempty"`
+	DataHex       string        `json:"dataHex,omitempty"`
+	DataLength    int           `json:"dataLength,omitempty"`
+	CRCHex        string        `json:"crcHex"`
+	CRCValid      bool          `json:"crcValid"`
+	Decoded       *DecodeResult `json:"decoded"`
+}
+
 // ParseHex 清理并解析用户输入的十六进制字符串，然后交给 DecodeBytes。
 func (s *CodecService) ParseHex(input string) (*DecodeResult, error) {
 	data, err := parseHexString(input)
@@ -72,6 +90,84 @@ func (s *CodecService) ParseHex(input string) (*DecodeResult, error) {
 		return nil, fmt.Errorf("请输入十六进制数据")
 	}
 	return DecodeBytes(data), nil
+}
+
+// ParseFrameHex 解析用户粘贴的完整 Modbus RTU 返回帧（含地址、功能码、字节数与 CRC），
+// 校验 CRC 后对数据区复用 modbus-data-handle.go 的 16/32/64 位解析逻辑。
+func (s *CodecService) ParseFrameHex(input string) (*RTUFrameInfo, error) {
+	data, err := parseHexString(input)
+	if err != nil {
+		return nil, err
+	}
+	if len(data) == 0 {
+		return nil, fmt.Errorf("请输入十六进制返回帧数据")
+	}
+	return DecodeRTUFrame(data)
+}
+
+// DecodeRTUFrame 解析完整的 Modbus RTU 读寄存器响应帧，返回字段拆解与数据区数值结果。
+func DecodeRTUFrame(frame []byte) (*RTUFrameInfo, error) {
+	if len(frame) < 5 {
+		return nil, fmt.Errorf("RTU 返回帧长度不足：至少需要 5 字节，实际 %d 字节", len(frame))
+	}
+
+	info := &RTUFrameInfo{
+		RawHex:     formatHexBytes(frame),
+		ByteLength: len(frame),
+		Address:    int(frame[0]),
+		FuncCode:   int(frame[1]),
+		CRCHex:     formatHexBytes(frame[len(frame)-2:]),
+	}
+
+	funcCode := int(frame[1])
+	if funcCode&0x80 != 0 {
+		baseFunc := funcCode & 0x7F
+		if baseFunc != 0x03 && baseFunc != 0x04 {
+			return nil, fmt.Errorf("仅支持 0x03 / 0x04 读寄存器响应帧，当前功能码为 0x%02X", funcCode)
+		}
+		if len(frame) != 5 {
+			return nil, fmt.Errorf("异常响应帧长度应为 5 字节，实际 %d 字节", len(frame))
+		}
+		want := CRC16Modbus(frame[:3])
+		got := frame[3:]
+		if want[0] != got[0] || want[1] != got[1] {
+			return nil, fmt.Errorf("CRC 校验失败：计算值 %s，帧内值 %s", formatHexBytes(want), formatHexBytes(got))
+		}
+		info.IsException = true
+		info.ExceptionCode = int(frame[2])
+		info.CRCValid = true
+		return info, nil
+	}
+
+	if funcCode != 0x03 && funcCode != 0x04 {
+		return nil, fmt.Errorf("仅支持 0x03 / 0x04 读寄存器响应帧，当前功能码为 0x%02X", funcCode)
+	}
+
+	byteCount := int(frame[2])
+	if byteCount < 1 || byteCount > 250 {
+		return nil, fmt.Errorf("响应字节数字段异常：%d", byteCount)
+	}
+	wantLen := 3 + byteCount + 2
+	if len(frame) != wantLen {
+		return nil, fmt.Errorf(
+			"返回帧长度与字节数字段不匹配：字节数为 %d 时整帧应为 %d 字节，实际 %d 字节",
+			byteCount, wantLen, len(frame),
+		)
+	}
+
+	want := CRC16Modbus(frame[:len(frame)-2])
+	got := frame[len(frame)-2:]
+	if want[0] != got[0] || want[1] != got[1] {
+		return nil, fmt.Errorf("CRC 校验失败：计算值 %s，帧内值 %s", formatHexBytes(want), formatHexBytes(got))
+	}
+
+	data := frame[3 : len(frame)-2]
+	info.ByteCount = byteCount
+	info.DataHex = formatHexBytes(data)
+	info.DataLength = len(data)
+	info.CRCValid = true
+	info.Decoded = DecodeBytes(data)
+	return info, nil
 }
 
 // DecodeBytes 复刻 modbus-data-handle.go 的三段解析逻辑：

@@ -14,6 +14,26 @@ export interface DecodeResult {
 }
 
 /**
+ * RTUFrameInfo 是对一条完整 Modbus RTU 读寄存器返回帧的拆解结果。
+ * 返回帧结构: 从站地址(1) + 功能码(1) + 字节数(1) + 数据(N) + CRC(2)；
+ * 异常响应结构: 从站地址(1) + 功能码|0x80(1) + 异常码(1) + CRC(2)。
+ */
+export interface RTUFrameInfo {
+    "rawHex": string;
+    "byteLength": number;
+    "address": number;
+    "funcCode": number;
+    "isException": boolean;
+    "exceptionCode"?: number;
+    "byteCount"?: number;
+    "dataHex"?: string;
+    "dataLength"?: number;
+    "crcHex": string;
+    "crcValid": boolean;
+    "decoded": DecodeResult | null;
+}
+
+/**
  * RTUReadConfig 是一次 Modbus RTU 寄存器读取的配置。
  */
 export interface RTUReadConfig {
@@ -30,13 +50,15 @@ export interface RTUReadConfig {
 }
 
 /**
- * RTUReadResult 是一次读取的结果，Decoded 复用了十六进制解析器的数据结构。
+ * RTUReadResult 是一次读取的结果，Frame 是对完整返回帧的字段拆解，
+ * Decoded 复用了十六进制解析器的数据结构（与 Frame.Decoded 相同）。
  */
 export interface RTUReadResult {
     "requestHex": string;
     "responseHex": string;
     "dataHex": string;
     "dataLength": number;
+    "frame": RTUFrameInfo | null;
     "decoded": DecodeResult | null;
 }
 
@@ -86,6 +108,8 @@ export interface ScanFound {
     "responseHex": string;
     "exception": boolean;
     "exceptionCode"?: number;
+    "dataHex"?: string;
+    "decoded"?: DecodeResult | null;
     "time": string;
 }
 
