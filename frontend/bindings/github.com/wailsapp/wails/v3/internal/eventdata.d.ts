@@ -5,9 +5,20 @@
 // @ts-ignore: Unused imports
 import type { Events } from "@wailsio/runtime";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import type * as service$0 from "../../../../../dvtools/service/models.js";
+
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "modbus:scan:done": service$0.ScanDone;
+            "modbus:scan:found": service$0.ScanFound;
+            "modbus:scan:progress": service$0.ScanProgress;
+            "tcp:client:connected": service$0.TCPClientInfo;
+            "tcp:client:disconnected": service$0.TCPClientDisconnected;
+            "tcp:log": service$0.TCPLogEntry;
+            "tcp:server:status": service$0.TCPServerStatus;
             "time": string;
         }
     }

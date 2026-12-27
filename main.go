@@ -22,6 +22,17 @@ func init() {
 	// This is not required, but the binding generator will pick up registered events
 	// and provide a strongly typed JS/TS API for them.
 	application.RegisterEvent[string]("time")
+
+	// Modbus RTU 扫描进度事件
+	application.RegisterEvent[service.ScanProgress]("modbus:scan:progress")
+	application.RegisterEvent[service.ScanFound]("modbus:scan:found")
+	application.RegisterEvent[service.ScanDone]("modbus:scan:done")
+
+	// TCP 服务端事件
+	application.RegisterEvent[service.TCPServerStatus]("tcp:server:status")
+	application.RegisterEvent[service.TCPClientInfo]("tcp:client:connected")
+	application.RegisterEvent[service.TCPClientDisconnected]("tcp:client:disconnected")
+	application.RegisterEvent[service.TCPLogEntry]("tcp:log")
 }
 
 // main function serves as the application's entry point. It initializes the application, creates a window,
@@ -40,6 +51,9 @@ func main() {
 		Services: []application.Service{
 			application.NewService(&service.GreetService{}),
 			application.NewService(&service.SystemService{}),
+			application.NewService(service.NewCodecService()),
+			application.NewService(service.NewModbusService()),
+			application.NewService(service.NewTCPService()),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

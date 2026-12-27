@@ -24,7 +24,7 @@ function toggleGroup(group: ToolGroup) {
 function isGroupActive(group: ToolGroup) {
   return group.items.some((item) => item.id === route.name)
 }
-const osInfo = ref()
+const osInfo = ref<Record<string, string | undefined> | null>(null)
 
 const closeMenus = () => (openGroupId.value = null)
 
@@ -55,24 +55,20 @@ function tick() {
 }
 
 const getOSInfo = async () => {
-  osInfo.value = await GetOSInfo();
-  return {
-    "arch": osInfo.value.Name,
-    "homename": osInfo.value.Version,
-    "os": osInfo.value.Architecture,
+  try {
+    osInfo.value = await GetOSInfo()
+    const info = osInfo.value
+    systemInfo.value = [info?.os, info?.arch, info?.hostname].filter(Boolean).join(' ')
+  } catch (err) {
+    console.error('Failed to get OS info:', err)
+    systemInfo.value = 'Unknown OS'
   }
-};
-
+}
 
 onMounted(() => {
   tick()
   clockTimer = window.setInterval(tick, 1000)
-  getOSInfo().then(info => {
-    systemInfo.value = info;
-  }).catch(err => {
-    console.error('Failed to get OS info:', err);
-    systemInfo.value = 'Unknown OS';
-  });
+  void getOSInfo()
 })
 
 onUnmounted(() => {
@@ -167,7 +163,7 @@ onUnmounted(() => {
       class="flex h-7 shrink-0 items-center justify-between gap-4 border-t border-mk-comment bg-mk-surface px-4 text-xs"
     >
       <div class="flex min-w-0 items-center gap-2">
-        <span class=" bg-purple-600 text-white rounded-sm px-1"> {{ osInfo.os }}</span>
+        <span class="rounded-sm bg-purple-600 px-1 text-white"> {{ osInfo?.os ?? 'unknown' }}</span>
         <span class="flex items-center gap-1.5 text-mk-green">
           <span class="status-dot"></span>
           就绪
